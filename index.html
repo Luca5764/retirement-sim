@@ -1,0 +1,543 @@
+<!DOCTYPE html>
+<html lang="zh-TW" data-theme="dark">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>退休提領模擬器 — 賣股 vs 質押</title>
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@300;400;500;700&family=DM+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+:root, [data-theme="dark"] {
+  --bg: #0f1117;
+  --bg2: #171b26;
+  --bg3: #1e2330;
+  --border: #2a3045;
+  --border2: #323a52;
+  --text: #e8eaf2;
+  --text2: #8b93ad;
+  --text3: #555f7a;
+  --accent: #4f80ff;
+  --accent2: #7c5cfc;
+  --green: #34c77b;
+  --red: #f05252;
+  --yellow: #f5a623;
+  --grid-line: rgba(79,128,255,0.03);
+  --shadow: rgba(0,0,0,0.4);
+  --card-hover: rgba(79,128,255,0.04);
+  --toggle-bg: #1e2330;
+  --toggle-border: #2a3045;
+  --toggle-knob: #4f80ff;
+}
+[data-theme="light"] {
+  --bg: #f4f6fb;
+  --bg2: #ffffff;
+  --bg3: #eef0f7;
+  --border: #dde1ef;
+  --border2: #c8cde0;
+  --text: #1a1f35;
+  --text2: #5a6282;
+  --text3: #9099b5;
+  --accent: #3a68f0;
+  --accent2: #6b47e8;
+  --green: #1a9e58;
+  --red: #d93b3b;
+  --yellow: #c47f0a;
+  --grid-line: rgba(58,104,240,0.04);
+  --shadow: rgba(0,0,0,0.08);
+  --card-hover: rgba(58,104,240,0.03);
+  --toggle-bg: #dde1ef;
+  --toggle-border: #c8cde0;
+  --toggle-knob: #3a68f0;
+}
+
+*{box-sizing:border-box;margin:0;padding:0}
+html{scroll-behavior:smooth}
+body{
+  background:var(--bg);
+  color:var(--text);
+  font-family:'Noto Sans TC', sans-serif;
+  font-size:14px;
+  line-height:1.6;
+  min-height:100vh;
+  transition: background .3s, color .3s;
+}
+body::before{
+  content:'';
+  position:fixed;
+  inset:0;
+  background-image:
+    linear-gradient(var(--grid-line) 1px, transparent 1px),
+    linear-gradient(90deg, var(--grid-line) 1px, transparent 1px);
+  background-size:40px 40px;
+  pointer-events:none;
+  z-index:0;
+}
+.page{position:relative;z-index:1;max-width:1400px;margin:0 auto;padding:2rem 1.5rem}
+
+/* Theme Toggle */
+.theme-toggle{
+  display:flex;align-items:center;gap:8px;cursor:pointer;
+  padding:6px 12px;
+  background:var(--toggle-bg);
+  border:0.5px solid var(--toggle-border);
+  border-radius:20px;
+  transition:background .3s, border-color .3s;
+  user-select:none;
+}
+.theme-toggle:hover{border-color:var(--accent)}
+.toggle-label{font-size:11px;color:var(--text2);transition:color .3s;white-space:nowrap}
+.toggle-track{
+  width:32px;height:18px;
+  background:var(--bg3);
+  border:0.5px solid var(--border2);
+  border-radius:10px;
+  position:relative;
+  transition:background .3s;
+  flex-shrink:0;
+}
+[data-theme="light"] .toggle-track{background:var(--accent)}
+.toggle-knob{
+  width:12px;height:12px;
+  background:#fff;
+  border-radius:50%;
+  position:absolute;
+  top:2px;left:2px;
+  transition:transform .3s, background .3s;
+  box-shadow:0 1px 3px rgba(0,0,0,0.3);
+}
+[data-theme="light"] .toggle-knob{transform:translateX(14px)}
+.toggle-icon{font-size:13px}
+
+/* Header */
+.header{margin-bottom:2rem;padding-bottom:1.5rem;border-bottom:0.5px solid var(--border);transition:border-color .3s}
+.header-top{display:flex;align-items:flex-start;justify-content:space-between;flex-wrap:wrap;gap:1rem;margin-bottom:0.75rem}
+.logo{display:flex;align-items:center;gap:10px}
+.logo-icon{width:36px;height:36px;background:linear-gradient(135deg,var(--accent),var(--accent2));border-radius:8px;display:flex;align-items:center;justify-content:center;font-size:18px;flex-shrink:0}
+.logo-text{font-size:20px;font-weight:700;letter-spacing:-0.5px}
+.logo-sub{font-size:12px;color:var(--text2);font-weight:300}
+.header-right{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.badge{display:inline-flex;align-items:center;gap:6px;padding:4px 10px;background:var(--bg3);border:0.5px solid var(--border2);border-radius:20px;font-size:11px;color:var(--text2);font-family:'DM Mono',monospace;transition:background .3s}
+.badge-dot{width:6px;height:6px;border-radius:50%;background:var(--green);animation:pulse 2s infinite}
+@keyframes pulse{0%,100%{opacity:1}50%{opacity:.4}}
+.header-desc{font-size:12px;color:var(--text3);max-width:800px;transition:color .3s}
+
+/* Controls */
+.controls-card{
+  background:var(--bg2);border:0.5px solid var(--border);border-radius:12px;
+  padding:1.5rem;margin-bottom:1.5rem;
+  box-shadow:0 2px 12px var(--shadow);
+  transition:background .3s, border-color .3s, box-shadow .3s;
+}
+.controls-title{font-size:11px;font-weight:500;color:var(--text2);letter-spacing:1px;text-transform:uppercase;margin-bottom:1rem}
+.controls-grid{display:flex;flex-wrap:wrap;gap:1rem;align-items:flex-end}
+.ctrl{display:flex;flex-direction:column;gap:5px}
+.ctrl label{font-size:11px;color:var(--text2);white-space:nowrap}
+.ctrl input{
+  background:var(--bg3);border:0.5px solid var(--border2);border-radius:8px;
+  color:var(--text);font-family:'DM Mono',monospace;font-size:13px;
+  padding:6px 10px;width:100px;outline:none;
+  transition:border-color .2s, background .3s, color .3s;
+}
+.ctrl input:focus{border-color:var(--accent)}
+.ctrl input.special{border-color:var(--accent);color:var(--accent);width:80px}
+.ctrl-divider{width:0.5px;height:36px;background:var(--border2);align-self:center}
+.run-btn{
+  display:flex;align-items:center;gap:8px;padding:8px 20px;
+  background:linear-gradient(135deg,var(--accent),var(--accent2));
+  border:none;border-radius:8px;color:#fff;
+  font-family:'Noto Sans TC',sans-serif;font-size:13px;font-weight:500;
+  cursor:pointer;transition:opacity .2s, transform .1s;white-space:nowrap;
+}
+.run-btn:hover{opacity:.85}
+.run-btn:active{transform:scale(.97)}
+.run-btn.loading{opacity:.7;pointer-events:none}
+
+/* Summary cards */
+.cards-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin-bottom:1.5rem}
+@media(max-width:900px){.cards-grid{grid-template-columns:repeat(2,1fr)}}
+@media(max-width:500px){.cards-grid{grid-template-columns:1fr}}
+.card{
+  background:var(--bg2);border:0.5px solid var(--border);border-radius:10px;
+  padding:1rem 1.2rem;
+  box-shadow:0 2px 8px var(--shadow);
+  transition:border-color .2s, background .3s, box-shadow .3s;
+}
+.card:hover{border-color:var(--border2)}
+.card-label{font-size:10px;color:var(--text3);letter-spacing:.5px;margin-bottom:6px;text-transform:uppercase}
+.card-val{font-size:22px;font-weight:700;font-family:'DM Mono',monospace;letter-spacing:-1px;margin-bottom:4px}
+.card-sub{font-size:10px;color:var(--text3);font-family:'DM Mono',monospace}
+.card-sell .card-val{color:var(--accent)}
+.card-pledge .card-val{color:var(--accent2)}
+.card-stock .card-val{color:var(--green)}
+.card-surv .card-val{font-size:16px;color:var(--yellow)}
+
+/* Section */
+.section-hdr{display:flex;align-items:center;gap:10px;margin-bottom:.6rem}
+.section-title{font-size:13px;font-weight:500}
+.section-note{font-size:10px;color:var(--text3);margin-bottom:10px}
+.tag{display:inline-block;padding:2px 8px;border-radius:4px;font-size:10px;font-family:'DM Mono',monospace;background:var(--bg3);border:0.5px solid var(--border2);color:var(--text2);transition:background .3s}
+
+/* Table */
+.tbl-wrap{overflow-x:auto;border-radius:10px;border:0.5px solid var(--border);box-shadow:0 2px 8px var(--shadow);transition:border-color .3s, box-shadow .3s}
+table{width:100%;border-collapse:collapse;font-size:11.5px}
+thead tr{background:var(--bg3);transition:background .3s}
+th{
+  padding:8px 10px;text-align:right;font-weight:500;font-size:10px;
+  color:var(--text3);letter-spacing:.3px;border-bottom:0.5px solid var(--border);
+  white-space:nowrap;text-transform:uppercase;transition:color .3s, border-color .3s;
+}
+th:first-child,th.center{text-align:center}
+td{
+  padding:6px 10px;text-align:right;border-bottom:0.5px solid var(--border);
+  font-family:'DM Mono',monospace;font-size:11px;color:var(--text);
+  white-space:nowrap;transition:background .15s, border-color .3s, color .3s;
+}
+td:first-child{text-align:center;font-weight:500;color:var(--text2)}
+td.status-cell{text-align:center;font-family:'Noto Sans TC',sans-serif;font-size:10px;line-height:1.5}
+tbody tr:hover td{background:var(--card-hover)}
+tbody tr:last-child td{border-bottom:none}
+.range-val{display:block;font-size:9px;color:var(--text3);margin-top:1px}
+
+/* Status */
+.st-em{color:var(--accent);font-weight:500}
+.st-warn{color:var(--yellow);font-weight:500}
+.st-danger{color:var(--red);font-weight:500}
+.st-boom{color:var(--green);font-weight:500}
+.st-hold{color:var(--text3)}
+
+/* Values */
+.pos{color:var(--green)}
+.neg{color:var(--red)}
+.mc-val{color:var(--red);font-weight:500}
+.mt-ok{color:var(--green)}
+.mt-warn{color:var(--yellow)}
+.mt-danger{color:var(--red)}
+
+/* Legend */
+.legend{display:flex;flex-wrap:wrap;gap:14px;margin-top:12px;padding-top:10px;border-top:0.5px solid var(--border);transition:border-color .3s}
+.leg{display:flex;align-items:center;gap:5px;font-size:10px;color:var(--text3)}
+.leg-dot{width:7px;height:7px;border-radius:50%}
+
+/* Progress */
+.progress-wrap{display:none;margin:.75rem 0 0}
+.progress-bar{height:2px;background:var(--border);border-radius:2px;overflow:hidden}
+.progress-fill{height:100%;background:linear-gradient(90deg,var(--accent),var(--accent2));width:0%;transition:width .1s;border-radius:2px}
+.progress-label{font-size:10px;color:var(--text3);margin-top:4px;font-family:'DM Mono',monospace}
+</style>
+</head>
+<body>
+<div class="page">
+
+  <header class="header">
+    <div class="header-top">
+      <div class="logo">
+        <div class="logo-icon">📊</div>
+        <div>
+          <div class="logo-text">退休提領模擬器</div>
+          <div class="logo-sub">賣股票 vs 質押股票 — 蒙地卡羅模擬</div>
+        </div>
+      </div>
+      <div class="header-right">
+        <div class="badge"><span class="badge-dot"></span>美股 7 : 台股 3 ｜ 2000–2025</div>
+        <div class="theme-toggle" onclick="toggleTheme()" title="切換深色/淺色模式">
+          <span class="toggle-icon" id="themeIcon">🌙</span>
+          <div class="toggle-track"><div class="toggle-knob"></div></div>
+          <span class="toggle-label" id="themeLabel">深色模式</span>
+        </div>
+      </div>
+    </div>
+    <div class="header-desc">基於 2000–2025 年美股（S&P 500）與台股（加權指數）實際年報酬，每次模擬隨機抽取歷史年份組合，保留兩市場相關性。退休提領規則：初始提領率 × 通膨調整 × 繁榮/縮減/緊急規則。質押：每年新借當年建議提領金額，舊債滾利，維持率低於 166% 強制賣股補繳。</div>
+  </header>
+
+  <div class="controls-card">
+    <div class="controls-title">參數設定</div>
+    <div class="controls-grid">
+      <div class="ctrl"><label>初始本金（萬）</label><input type="number" id="p0" value="1000"></div>
+      <div class="ctrl"><label>初始提領率 R₀ (%)</label><input type="number" id="r0" value="5" step="0.1"></div>
+      <div class="ctrl"><label>通膨率 i (%)</label><input type="number" id="inf" value="2" step="0.1"></div>
+      <div class="ctrl"><label>質押利率 (%)</label><input type="number" id="pr" value="2.5" step="0.1"></div>
+      <div class="ctrl"><label>模擬次數</label><input type="number" id="nsim" value="1000"></div>
+      <div class="ctrl-divider"></div>
+      <div class="ctrl"><label style="color:var(--accent)">模擬年數</label><input type="number" id="yrs" value="20" min="1" max="60" class="special"></div>
+      <button class="run-btn" id="runBtn" onclick="runSim()">
+        <span id="btnIcon">▶</span>
+        <span id="btnText">執行模擬</span>
+      </button>
+    </div>
+    <div class="progress-wrap" id="progressWrap">
+      <div class="progress-bar"><div class="progress-fill" id="progressFill"></div></div>
+      <div class="progress-label" id="progressLabel">準備中...</div>
+    </div>
+  </div>
+
+  <div class="cards-grid" id="cards">
+    <div class="card card-sell"><div class="card-label">賣股 — 終年資產中位數</div><div class="card-val">—</div><div class="card-sub">請先執行模擬</div></div>
+    <div class="card card-pledge"><div class="card-label">質押 — 終年淨資產中位數</div><div class="card-val">—</div><div class="card-sub">請先執行模擬</div></div>
+    <div class="card card-stock"><div class="card-label">質押 — 終年股票市值中位數</div><div class="card-val">—</div><div class="card-sub">請先執行模擬</div></div>
+    <div class="card card-surv"><div class="card-label">存活率（資產 > 0）</div><div class="card-val">—</div><div class="card-sub">請先執行模擬</div></div>
+  </div>
+
+  <div class="section-hdr">
+    <div class="section-title" id="tblTitle">逐年比較表（中位數）</div>
+    <span class="tag">P25 / P75 區間顯示於括號</span>
+  </div>
+  <div class="section-note">維持率 = 股票市值 ÷ 負債，低於 166% 觸發強制賣股補繳 ｜ 狀態欄：賣股 / 質押</div>
+
+  <div class="tbl-wrap">
+    <table>
+      <thead>
+        <tr>
+          <th>年度</th>
+          <th class="center">狀態<br>賣/質</th>
+          <th>提領%<br>賣股</th>
+          <th>賣股資產<br>（萬）</th>
+          <th>賣股提領<br>（萬）</th>
+          <th>美股漲幅%</th>
+          <th>台股漲幅%</th>
+          <th>組合報酬%</th>
+          <th>質押<br>股票市值（萬）</th>
+          <th>質押<br>負債（萬）</th>
+          <th>維持率%<br>股票÷負債</th>
+          <th>質押<br>淨資產（萬）</th>
+          <th>補繳（萬）</th>
+        </tr>
+      </thead>
+      <tbody id="tbody">
+        <tr><td colspan="13" style="text-align:center;color:var(--text3);padding:2rem;font-family:'Noto Sans TC',sans-serif">請設定參數後點擊「執行模擬」</td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <div class="legend">
+    <div class="leg"><div class="leg-dot" style="background:var(--green)"></div>繁榮（提領率 &lt; R₀×80%）</div>
+    <div class="leg"><div class="leg-dot" style="background:var(--accent)"></div>通膨調整（正報酬，提領率正常）</div>
+    <div class="leg"><div class="leg-dot" style="background:var(--text3)"></div>維持不變</div>
+    <div class="leg"><div class="leg-dot" style="background:var(--yellow)"></div>加強縮減（提領率超標）</div>
+    <div class="leg"><div class="leg-dot" style="background:var(--red)"></div>緊急（淨資產 &lt; P₀×50%）</div>
+    <div class="leg"><span class="mt-ok" style="font-size:10px">維持率：綠≥200%</span>&nbsp;<span class="mt-warn" style="font-size:10px">黃166–200%</span>&nbsp;<span class="mt-danger" style="font-size:10px">紅&lt;166%（補繳）</span></div>
+  </div>
+
+</div>
+<script>
+// Theme toggle
+function toggleTheme(){
+  const html=document.documentElement;
+  const isDark=html.getAttribute('data-theme')==='dark';
+  html.setAttribute('data-theme', isDark?'light':'dark');
+  document.getElementById('themeIcon').textContent=isDark?'☀️':'🌙';
+  document.getElementById('themeLabel').textContent=isDark?'淺色模式':'深色模式';
+  localStorage.setItem('theme', isDark?'light':'dark');
+}
+// Restore saved theme
+(function(){
+  const saved=localStorage.getItem('theme');
+  if(saved){
+    document.documentElement.setAttribute('data-theme',saved);
+    document.getElementById('themeIcon').textContent=saved==='light'?'☀️':'🌙';
+    document.getElementById('themeLabel').textContent=saved==='light'?'淺色模式':'深色模式';
+  }
+})();
+
+// Simulation data
+const histData=[
+  {us:-0.091,tw:-0.437},{us:-0.119,tw:-0.177},{us:-0.221,tw:-0.199},
+  {us:0.287,tw:0.325},{us:0.109,tw:0.041},{us:0.049,tw:0.079},
+  {us:0.158,tw:0.199},{us:0.055,tw:0.098},{us:-0.370,tw:-0.459},
+  {us:0.265,tw:0.783},{us:0.151,tw:0.097},{us:0.021,tw:-0.200},
+  {us:0.160,tw:0.108},{us:0.324,tw:0.118},{us:0.137,tw:0.084},
+  {us:0.014,tw:-0.104},{us:0.120,tw:0.111},{us:0.219,tw:0.154},
+  {us:-0.044,tw:-0.085},{us:0.315,tw:0.234},{us:0.184,tw:0.220},
+  {us:0.287,tw:0.235},{us:-0.183,tw:-0.220},{us:0.265,tw:0.268},
+  {us:0.230,tw:0.289}
+];
+const Nh=histData.length;
+function wRet(h){return 0.7*h.us+0.3*h.tw;}
+function pick(){return histData[Math.floor(Math.random()*Nh)];}
+function stClass(s){
+  if(s==='緊急') return 'st-danger';
+  if(s==='加強縮減') return 'st-warn';
+  if(s==='繁榮') return 'st-boom';
+  if(s==='通膨調整') return 'st-em';
+  return 'st-hold';
+}
+function mtClass(r){
+  if(r>=200) return 'mt-ok';
+  if(r>=166) return 'mt-warn';
+  return 'mt-danger';
+}
+function calcW(asset,net,prevW,ret,P0,R0,inf){
+  if(net<P0*0.5) return {w:Math.max(net*0.02,0),status:'緊急'};
+  let base=prevW;
+  if(ret>0) base=base*(1+Math.min(inf,0.06));
+  const cwr=base/asset;
+  let status='維持不變';
+  if(cwr>R0*1.60){base=Math.max(base*0.70,asset*0.02);status='加強縮減';}
+  else if(cwr>R0*1.40){base=Math.max(base*0.80,asset*0.02);status='加強縮減';}
+  else if(cwr>R0*1.20){base=Math.max(base*0.90,asset*0.02);status='加強縮減';}
+  else if(cwr<R0*0.80){base=base*1.10;status='繁榮';}
+  else if(ret>0){status='通膨調整';}
+  return {w:base,status};
+}
+function runOneSim(P0,R0,inf,pledgeRate,years){
+  const W0=P0*R0;
+  const maxPR=0.60;
+  const marginThreshold=1/maxPR;
+  let sa=P0,sW=W0,ps=P0,pd=0,pW=W0;
+  const rows=[];
+  for(let yr=1;yr<=years;yr++){
+    const h=pick(),ret=wRet(h);
+    sa=sa*(1+ret);
+    const sr=calcW(sa,sa,sW,ret,P0,R0,inf);
+    sW=sr.w; sa=Math.max(sa-sW,0);
+    const spct=sa>0?(sW/sa*100):0;
+    pd=pd*(1+pledgeRate);
+    ps=ps*(1+ret);
+    let mc=0;
+    if(pd>0.01){
+      const maintain=ps/pd;
+      if(maintain<marginThreshold){
+        const X=(marginThreshold*pd-ps)/(marginThreshold-1);
+        const sold=Math.min(Math.max(X,0),ps);
+        mc=sold; ps-=sold; pd-=sold;
+      }
+    }
+    const pnet=ps-pd;
+    const pr2=calcW(pnet,pnet,pW,ret,P0,R0,inf);
+    let pw=pr2.w,pst=pr2.status;
+    const maxNew=Math.max(ps*maxPR-pd,0);
+    if(pw>maxNew){pw=maxNew;if(pst!=='緊急')pst='加強縮減';}
+    pd+=pw; pW=pw;
+    const pnet2=ps-pd;
+    const mt=pd>0.01?(ps/pd*100):9999;
+    rows.push({yr,ret,us:h.us,tw:h.tw,sa,sW,spct,ss:sr.status,ps,pd,pnet:pnet2,mt,mc,pW,pst});
+  }
+  return rows;
+}
+function quantile(arr,q){
+  const s=arr.slice().sort((a,b)=>a-b);
+  const pos=(s.length-1)*q;
+  const lo=Math.floor(pos),hi=Math.ceil(pos);
+  return s[lo]+(s[hi]-s[lo])*(pos-lo);
+}
+function fmt(v,d=1){return typeof v==='number'?v.toFixed(d):'—';}
+function fmtRng(med,p25,p75,d=1){
+  return `${fmt(med,d)}<span class="range-val">(${fmt(p25,d)}–${fmt(p75,d)})</span>`;
+}
+function retCell(med,p25,p75){
+  const cls=med>=0?'pos':'neg';
+  const s=v=>(v>=0?'+':'')+fmt(v,1);
+  return `<span class="${cls}">${s(med)}</span><span class="range-val">(${s(p25)}–${s(p75)})</span>`;
+}
+function runSim(){
+  const P0=parseFloat(document.getElementById('p0').value)||1000;
+  const R0=parseFloat(document.getElementById('r0').value)/100||0.05;
+  const inf=parseFloat(document.getElementById('inf').value)/100||0.02;
+  const pledgeRate=parseFloat(document.getElementById('pr').value)/100||0.025;
+  const nsim=Math.min(parseInt(document.getElementById('nsim').value)||1000,5000);
+  const years=Math.min(Math.max(parseInt(document.getElementById('yrs').value)||20,1),60);
+  document.getElementById('yrs').value=years;
+  document.getElementById('nsim').value=nsim;
+  const btn=document.getElementById('runBtn');
+  btn.classList.add('loading');
+  document.getElementById('btnText').textContent='模擬中...';
+  document.getElementById('btnIcon').textContent='⏳';
+  const pw=document.getElementById('progressWrap');
+  pw.style.display='block';
+  document.getElementById('progressFill').style.width='0%';
+  setTimeout(()=>{
+    const allSims=[];
+    for(let i=0;i<nsim;i++){
+      allSims.push(runOneSim(P0,R0,inf,pledgeRate,years));
+      if(i%200===0){
+        const pct=Math.round(i/nsim*100);
+        document.getElementById('progressFill').style.width=pct+'%';
+        document.getElementById('progressLabel').textContent=`模擬進度 ${pct}%（${i}/${nsim}）`;
+      }
+    }
+    document.getElementById('progressFill').style.width='100%';
+    document.getElementById('tblTitle').textContent=`逐年比較表 — ${years} 年（中位數，${nsim}次模擬）`;
+    const tbody=document.getElementById('tbody');
+    tbody.innerHTML='';
+    for(let yr=1;yr<=years;yr++){
+      const i=yr-1;
+      const q=quantile;
+      const get=k=>allSims.map(s=>s[i][k]);
+      const sa=get('sa'),sw=get('sW'),sp=get('spct');
+      const ps=get('ps'),pd=get('pd'),pn=get('pnet');
+      const mt=get('mt').map(v=>Math.min(v,999));
+      const mc=get('mc');
+      const rets=get('ret').map(v=>v*100);
+      const us=get('us').map(v=>v*100);
+      const tw=get('tw').map(v=>v*100);
+      const ssCnt={},psCnt={};
+      allSims.forEach(s=>{
+        ssCnt[s[i].ss]=(ssCnt[s[i].ss]||0)+1;
+        psCnt[s[i].pst]=(psCnt[s[i].pst]||0)+1;
+      });
+      const ss=Object.entries(ssCnt).sort((a,b)=>b[1]-a[1])[0][0];
+      const ps2=Object.entries(psCnt).sort((a,b)=>b[1]-a[1])[0][0];
+      const med=k=>q(k,.5),p25k=k=>q(k,.25),p75k=k=>q(k,.75);
+      const stHtml=ss===ps2
+        ?`<span class="${stClass(ss)}">${ss}</span>`
+        :`<span class="${stClass(ss)}">${ss}</span><br><span class="${stClass(ps2)}">${ps2}</span>`;
+      const med_mt=med(mt),p25_mt=p25k(mt),p75_mt=p75k(mt);
+      const mc_med=med(mc);
+      const mtHtml=q(pd,.5)<0.01?'—':
+        `<span class="${mtClass(med_mt)}">${fmt(med_mt,0)}%</span><span class="range-val">(${fmt(p25_mt,0)}–${fmt(p75_mt,0)})</span>`;
+      const mcHtml=mc_med>0.5?`<span class="mc-val">${fmt(mc_med,1)}</span>`:'—';
+      const tr=document.createElement('tr');
+      tr.innerHTML=`
+        <td>${yr}</td>
+        <td class="status-cell">${stHtml}</td>
+        <td>${fmt(med(sp),1)}%</td>
+        <td>${fmtRng(med(sa),p25k(sa),p75k(sa))}</td>
+        <td>${fmtRng(med(sw),p25k(sw),p75k(sw))}</td>
+        <td>${retCell(med(us),p25k(us),p75k(us))}</td>
+        <td>${retCell(med(tw),p25k(tw),p75k(tw))}</td>
+        <td>${retCell(med(rets),p25k(rets),p75k(rets))}</td>
+        <td>${fmtRng(med(ps),p25k(ps),p75k(ps))}</td>
+        <td>${fmtRng(med(pd),p25k(pd),p75k(pd))}</td>
+        <td>${mtHtml}</td>
+        <td>${fmtRng(med(pn),p25k(pn),p75k(pn))}</td>
+        <td>${mcHtml}</td>
+      `;
+      tbody.appendChild(tr);
+    }
+    const last=years-1;
+    const a_sa=allSims.map(s=>s[last].sa);
+    const a_pn=allSims.map(s=>s[last].pnet);
+    const a_ps=allSims.map(s=>s[last].ps);
+    const survS=allSims.filter(s=>s[last].sa>0).length/nsim*100;
+    const survP=allSims.filter(s=>s[last].pnet>0).length/nsim*100;
+    const q=quantile;
+    document.getElementById('cards').innerHTML=`
+      <div class="card card-sell">
+        <div class="card-label">賣股 — ${years}年後資產中位數</div>
+        <div class="card-val">${fmt(q(a_sa,.5),0)} 萬</div>
+        <div class="card-sub">P25: ${fmt(q(a_sa,.25),0)} ／ P75: ${fmt(q(a_sa,.75),0)}</div>
+      </div>
+      <div class="card card-pledge">
+        <div class="card-label">質押 — ${years}年後淨資產中位數</div>
+        <div class="card-val">${fmt(q(a_pn,.5),0)} 萬</div>
+        <div class="card-sub">P25: ${fmt(q(a_pn,.25),0)} ／ P75: ${fmt(q(a_pn,.75),0)}</div>
+      </div>
+      <div class="card card-stock">
+        <div class="card-label">質押 — ${years}年後股票市值中位數</div>
+        <div class="card-val">${fmt(q(a_ps,.5),0)} 萬</div>
+        <div class="card-sub">P25: ${fmt(q(a_ps,.25),0)} ／ P75: ${fmt(q(a_ps,.75),0)}</div>
+      </div>
+      <div class="card card-surv">
+        <div class="card-label">${years}年存活率（資產 > 0）</div>
+        <div class="card-val">賣 ${fmt(survS,0)}% ／ 質 ${fmt(survP,0)}%</div>
+        <div class="card-sub">${nsim} 次模擬路徑統計</div>
+      </div>
+    `;
+    btn.classList.remove('loading');
+    document.getElementById('btnText').textContent='重新模擬';
+    document.getElementById('btnIcon').textContent='▶';
+    setTimeout(()=>{pw.style.display='none';},800);
+  },50);
+}
+window.addEventListener('load',runSim);
+</script>
+</body>
+</html>
